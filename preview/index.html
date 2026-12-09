@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>龙吟听书 · 有声试听（Web 预览版）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f9fafb; color: #1a1a1a; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 20px 16px 150px; }
+  h1 { font-size: 24px; }
+  .sub { color: #6b7280; font-size: 14px; margin: 4px 0 16px; }
+  .search { width: 100%; height: 42px; border: 0; border-radius: 21px; background: #f3f4f6; padding: 0 18px; font-size: 15px; outline: none; }
+  .cats { display: flex; gap: 8px; overflow-x: auto; padding: 14px 0 6px; scrollbar-width: none; }
+  .cats::-webkit-scrollbar { display: none; }
+  .cat { flex: none; border: 0; border-radius: 16px; padding: 7px 16px; font-size: 14px; background: #f3f4f6; color: #374151; cursor: pointer; }
+  .cat.active { background: #1a1a1a; color: #fff; }
+  .card { display: flex; gap: 14px; background: #fff; border-radius: 12px; padding: 14px; margin-top: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+  .cover { flex: none; width: 64px; height: 84px; border-radius: 8px; color: #fff; font-size: 28px; font-weight: 700; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .meta { flex: 1; min-width: 0; }
+  .title-row { display: flex; align-items: center; gap: 8px; }
+  .title { flex: 1; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fav { border: 0; background: none; font-size: 20px; cursor: pointer; color: #9ca3af; }
+  .fav.on { color: #c0392b; }
+  .byline { color: #6b7280; font-size: 13px; margin-top: 3px; }
+  .tags { display: flex; gap: 10px; align-items: center; margin-top: 7px; font-size: 12px; color: #6b7280; flex-wrap: wrap; }
+  .tag { color: #c0392b; background: #fdecea; border-radius: 4px; padding: 2px 7px; }
+  .rating { color: #b7791f; }
+  .actions { display: flex; gap: 16px; align-items: center; margin-top: 10px; }
+  .play-btn { border: 0; border-radius: 17px; height: 34px; padding: 0 16px; background: #c0392b; color: #fff; font-size: 14px; cursor: pointer; }
+  .play-btn.playing { background: #374151; }
+  .detail-link { border: 0; background: none; font-size: 14px; color: #374151; cursor: pointer; }
+  .empty { text-align: center; color: #6b7280; padding: 60px 0; }
+  .player { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; box-shadow: 0 -2px 14px rgba(0,0,0,.1); display: none; }
+  .player.show { display: block; }
+  .player-inner { max-width: 760px; margin: 0 auto; padding: 12px 16px 16px; }
+  .player-head { display: flex; gap: 10px; align-items: baseline; }
+  .player-title { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .player-time { color: #6b7280; font-size: 12px; }
+  .progress { width: 100%; margin: 10px 0 4px; accent-color: #c0392b; }
+  .controls { display: flex; justify-content: center; gap: 22px; align-items: center; margin-top: 6px; }
+  .controls button { border: 0; background: none; font-size: 14px; color: #374151; cursor: pointer; }
+  .controls .main { font-size: 17px; font-weight: 600; color: #c0392b; }
+  .controls .on { color: #c0392b; }
+  .dialog-mask { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: flex-end; justify-content: center; }
+  .dialog-mask.show { display: flex; }
+  .dialog { background: #f9fafb; width: 100%; max-width: 760px; max-height: 88vh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 18px 16px 24px; }
+  .dialog h2 { font-size: 20px; margin-bottom: 4px; }
+  .section { background: #fff; border-radius: 12px; padding: 14px; margin-top: 12px; }
+  .section h3 { font-size: 16px; margin-bottom: 6px; }
+  .section p { font-size: 14px; line-height: 1.65; color: #374151; }
+  .synopsis { background: #fff7ed; }
+  .close-btn { float: right; border: 0; background: #f3f4f6; border-radius: 16px; padding: 6px 14px; cursor: pointer; }
+  .note { color: #9ca3af; font-size: 12px; text-align: center; margin-top: 22px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>龙吟听书 · 有声试听</h1>
+  <p class="sub">先听 5 分钟，再决定追不追（Web 预览版，逻辑与 HarmonyOS 版一致）</p>
+  <input id="search" class="search" type="search" placeholder="搜书名、作者或主播">
+  <div id="cats" class="cats"></div>
+  <div id="list"></div>
+  <p class="note">示例书目为本作品原创演示文案；试听音频为 SoundHelix 公开示例源，仅演示播放器功能。</p>
+</div>
+
+<div id="player" class="player">
+  <div class="player-inner">
+    <div class="player-head">
+      <span id="playerTitle" class="player-title"></span>
+      <span id="playerTime" class="player-time">00:00 / 00:00</span>
+    </div>
+    <input id="progress" class="progress" type="range" min="0" max="100" value="0">
+    <div class="controls">
+      <button id="back15">⏪ 15秒</button>
+      <button id="togglePlay" class="main">▶ 播放</button>
+      <button id="fwd15">15秒 ⏩</button>
+      <button id="speedBtn">1.0×</button>
+      <button id="sleepBtn">定时关</button>
+    </div>
+  </div>
+</div>
+
+<div id="dialogMask" class="dialog-mask">
+  <div class="dialog" id="dialog"></div>
+</div>
+
+<audio id="audio" preload="metadata"></audio>
+
+<script>
+"use strict";
+// 示例数据与 HarmonyOS 版 model/Book.ets 保持一致
+var DEMO = "https://www.soundhelix.com/examples/mp3";
+var BOOKS = [
+  {id:"book-01",title:"长夜听潮",author:"江临舟",narrator:"沈听澜",category:"悬疑",coverColor:"#1F3A5F",totalDuration:"共 186 集 · 约 42 小时",rating:9.2,previewUrl:DEMO+"/SoundHelix-Song-1.mp3",synopsis:"海港小城连续三个雨夜有人听见退潮后传来钟声，退休刑警与年轻电台主播被迫合作，顺着潮汐表追一段被海水冲淡的旧案。",highlights:"潮汐与钟声双线索推进，每集结尾留一个可验证的小钩子，不靠故弄玄虚拖时长。",narrationReview:"主播嗓音低沉克制，雨声和海浪的底噪压得很低，夜里戴耳机听不吵，人物切换靠语气区分，不夸张。",whyRecommend:"适合喜欢慢热推理、能接受前三集铺垫的人；试听前 5 分钟就能判断这种克制的叙事节奏合不合口味。",listeningTips:"建议睡前听，倍速 1.25× 刚好；悬疑线细节多，不建议开车时跳着听。"},
+  {id:"book-02",title:"山外有山",author:"顾青崖",narrator:"陆长风",category:"玄幻",coverColor:"#7A2E2E",totalDuration:"共 512 集 · 约 128 小时",rating:9.0,previewUrl:DEMO+"/SoundHelix-Song-2.mp3",synopsis:"外门杂役少年靠一本残缺的听山诀辨识灵气走向，在宗门大比与山外来客之间，一步步走出属于自己的修行路。",highlights:"升级节奏稳，战斗场面写的是方位与时机，不是单纯堆数值；配角各有立场，不脸谱化。",narrationReview:"主播中气足，打斗段落语速自然加快又不糊字；女声角色由同一主播压嗓区分，能听清但不出戏。",whyRecommend:"长篇玄幻最怕中段注水，这本试听段落信息密度高，5 分钟能听出文笔和演播是否撑得起长线。",listeningTips:"通勤听最合适，1.5× 也不丢细节；章节长，建议开睡眠定时防睡着后跳集。"},
+  {id:"book-03",title:"人间烟火小馆",author:"苏晚晴",narrator:"唐小满",category:"都市",coverColor:"#B7791F",totalDuration:"共 240 集 · 约 55 小时",rating:8.8,previewUrl:DEMO+"/SoundHelix-Song-3.mp3",synopsis:"老城区一家只开夜里四小时的小馆，店主听客人讲心事，也用一碗热汤把散掉的人重新聚到一张桌子边。",highlights:"单元剧结构，每集一个客人、一个心结，治愈但不说教，笑点来自生活细节。",narrationReview:"主播声音亲切，市井对话有烟火气，情绪段落收得住，不煽情过头。",whyRecommend:"下班路上听最解压，试听一集的完整单元就能决定要不要追，不用担心长线弃坑。",listeningTips:"适合碎片时间，单集听完即停；吃饭时听容易饿，慎选深夜时段。"},
+  {id:"book-04",title:"大漠孤烟",author:"韩铁衣",narrator:"赵朔",category:"历史",coverColor:"#5B4A2F",totalDuration:"共 320 集 · 约 80 小时",rating:9.1,previewUrl:DEMO+"/SoundHelix-Song-4.mp3",synopsis:"边关驿卒在烽火与商队之间传递军情，也传递两代人没说出口的家书，历史的洪流落在小人物肩上。",highlights:"考据扎实，驿站、烽燧、商路细节可信；战争场面克制，重点在抉择不在血腥。",narrationReview:"主播声线厚重，古地名和官职读得准，停顿有分量，适合静下心来听。",whyRecommend:"历史类最怕枯燥或戏说，这本试听段落能同时验证史实密度和叙事温度。",listeningTips:"建议整段时间听，1.0× 原速最有味道；人名地名多，跳听容易跟丢。"},
+  {id:"book-05",title:"星尘回收站",author:"林小满",narrator:"陈星野",category:"科幻",coverColor:"#2E5E4E",totalDuration:"共 198 集 · 约 46 小时",rating:8.9,previewUrl:DEMO+"/SoundHelix-Song-5.mp3",synopsis:"近地轨道回收站的年轻技师从废弃卫星里捡到一段不该存在的语音记录，顺着信号追向三十年前的深空任务。",highlights:"硬科幻设定落地，轨道力学和通信延迟都算进剧情，悬念来自物理约束而非反转硬凑。",narrationReview:"主播语速偏快但吐字清，术语不打磕；信号杂音的音效点到为止，不抢人声。",whyRecommend:"科幻听众试听 5 分钟就能判断设定是真硬还是贴标签，决策成本很低。",listeningTips:"戴耳机听音效层次更好；倍速别超过 1.25×，术语密度高。"},
+  {id:"book-06",title:"雾桥",author:"江临舟",narrator:"沈听澜",category:"悬疑",coverColor:"#374151",totalDuration:"共 154 集 · 约 36 小时",rating:8.7,previewUrl:DEMO+"/SoundHelix-Song-6.mp3",synopsis:"跨江大桥大雾封桥之夜，七个被困桥上的人发现彼此的过去被同一场事故串在一起，天亮之前必须说出真相。",highlights:"封闭空间群像，每个人视角拼出一块真相，结构精巧，重听有新发现。",narrationReview:"同一主播分饰多角靠节奏和口头禅区分，试听段落正好能检验这一点是否成立。",whyRecommend:"喜欢本格推理和群像戏的听众值得一试，短篇幅也适合先听完一本再决定追长篇。",listeningTips:"建议连听，别隔太久，人物关系需要记忆；睡前听记得开定时。"},
+  {id:"book-07",title:"云端茶馆",author:"苏晚晴",narrator:"唐小满",category:"都市",coverColor:"#6D4C7D",totalDuration:"共 276 集 · 约 63 小时",rating:8.6,previewUrl:DEMO+"/SoundHelix-Song-7.mp3",synopsis:"写字楼顶层的共享茶馆成了各行各业的树洞，产品经理、护士、外卖骑手在茶香里交换人生下半场。",highlights:"职场与生活观察细腻，不贩卖焦虑，冲突解决靠沟通不靠金手指。",narrationReview:"主播亲和力强，对话像朋友聊天，笑点 timing 准，不尬。",whyRecommend:"都市治愈系里少有的不悬浮，试听能快速判断这种日常叙事会不会觉得平淡。",listeningTips:"午休、通勤碎片时间友好，1.25× 到 1.5× 都舒服。"},
+  {id:"book-08",title:"剑归何处",author:"顾青崖",narrator:"陆长风",category:"玄幻",coverColor:"#334155",totalDuration:"共 428 集 · 约 104 小时",rating:9.3,previewUrl:DEMO+"/SoundHelix-Song-8.mp3",synopsis:"退隐剑客重出江湖不是为了争天下第一，而是把散落各派的旧剑一一送回原主后人手里，了结师门旧账。",highlights:"江湖气重于修仙气，每把剑一段往事，单元与长线交织，中段不疲软。",narrationReview:"主播侠气足，招式描写不拖沓，抒情段落收放有度，是试听里最抓耳的一本。",whyRecommend:"玄幻武侠双修的听众闭眼试，5 分钟的开场白就能定调全书气质。",listeningTips:"适合整段沉浸听，原速或 1.25×；打斗密集时别开太快。"}
+];
+var CATEGORIES = ["全部","玄幻","都市","悬疑","历史","科幻"];
+var SPEEDS = [1.0,1.25,1.5,2.0];
+var SLEEPS = [0,15,30,45];
+
+var state = {
+  category: "全部",
+  keyword: "",
+  currentId: "",
+  speed: 1.0,
+  sleepMinutes: 0,
+  favorites: JSON.parse(localStorage.getItem("favoriteBookIds") || "[]"),
+  recent: JSON.parse(localStorage.getItem("recentBookIds") || "[]")
+};
+var sleepTimer = null;
+var audio = document.getElementById("audio");
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return s.replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+function fmt(sec){
+  if(!isFinite(sec)||sec<0) return "00:00";
+  var m=Math.floor(sec/60), s=Math.floor(sec%60);
+  return (m<10?"0":"")+m+":"+(s<10?"0":"")+s;
+}
+function findBook(id){ return BOOKS.find(function(b){return b.id===id;}); }
+function filtered(){
+  var kw = state.keyword.trim().toLowerCase();
+  return BOOKS.filter(function(b){
+    if(state.category!=="全部" && b.category!==state.category) return false;
+    if(!kw) return true;
+    return b.title.toLowerCase().includes(kw)||b.author.toLowerCase().includes(kw)||b.narrator.toLowerCase().includes(kw);
+  });
+}
+
+function renderCats(){
+  $("cats").innerHTML = CATEGORIES.map(function(c){
+    return '<button class="cat'+(c===state.category?" active":"")+'" data-cat="'+esc(c)+'">'+esc(c)+"</button>";
+  }).join("");
+  Array.prototype.forEach.call(document.querySelectorAll(".cat"),function(btn){
+    btn.addEventListener("click",function(){ state.category=btn.dataset.cat; renderCats(); renderList(); });
+  });
+}
+
+function renderList(){
+  var books = filtered();
+  if(books.length===0){
+    $("list").innerHTML = '<div class="empty">没有找到匹配的书<br>换个分类或关键词试试</div>';
+    return;
+  }
+  $("list").innerHTML = books.map(function(b){
+    var playing = state.currentId===b.id && !audio.paused;
+    var fav = state.favorites.includes(b.id);
+    return '<div class="card">'
+      + '<div class="cover" style="background:'+b.coverColor+'" data-detail="'+b.id+'">'+esc(b.title[0])+"</div>"
+      + '<div class="meta">'
+      +   '<div class="title-row"><span class="title">'+esc(b.title)+'</span>'
+      +   '<button class="fav'+(fav?" on":"")+'" data-fav="'+b.id+'">'+(fav?"★":"☆")+"</button></div>"
+      +   '<div class="byline">'+esc(b.author)+" · 主播 "+esc(b.narrator)+"</div>"
+      +   '<div class="tags"><span class="tag">'+esc(b.category)+"</span><span>"+esc(b.totalDuration)+'</span><span class="rating">评分 '+b.rating.toFixed(1)+"</span></div>"
+      +   '<div class="actions"><button class="play-btn'+(playing?" playing":"")+'" data-play="'+b.id+'">'+(playing?"暂停试听":"▶ 5 分钟试听")+'</button>'
+      +   '<button class="detail-link" data-detail="'+b.id+'">详情</button></div>'
+      + "</div></div>";
+  }).join("");
+  Array.prototype.forEach.call(document.querySelectorAll("[data-play]"),function(btn){
+    btn.addEventListener("click",function(){ preview(btn.dataset.play); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-fav]"),function(btn){
+    btn.addEventListener("click",function(){ toggleFavorite(btn.dataset.fav); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-detail]"),function(el){
+    el.addEventListener("click",function(){ openDetail(el.dataset.detail); });
+  });
+}
+
+function toggleFavorite(id){
+  if(state.favorites.includes(id)){
+    state.favorites = state.favorites.filter(function(x){return x!==id;});
+  } else {
+    state.favorites = state.favorites.concat([id]);
+  }
+  localStorage.setItem("favoriteBookIds", JSON.stringify(state.favorites));
+  renderList();
+}
+
+function preview(id){
+  var book = findBook(id);
+  if(!book) return;
+  state.recent = [id].concat(state.recent.filter(function(x){return x!==id;})).slice(0,20);
+  localStorage.setItem("recentBookIds", JSON.stringify(state.recent));
+  if(state.currentId===id){
+    if(audio.paused){ audio.play(); } else { audio.pause(); }
+    return;
+  }
+  state.currentId = id;
+  audio.src = book.previewUrl;
+  audio.playbackRate = state.speed;
+  $("playerTitle").textContent = book.title+" · "+book.narrator+" 演播";
+  $("player").classList.add("show");
+  audio.play().catch(function(){ $("playerTime").textContent = "播放失败，检查网络后重试"; });
+  renderList();
+}
+
+function openDetail(id){
+  var b = findBook(id);
+  if(!b) return;
+  var fav = state.favorites.includes(id);
+  $("dialog").innerHTML =
+    '<button class="close-btn" id="closeDialog">关闭</button>'
+    + "<h2>"+esc(b.title)+"</h2>"
+    + '<p class="byline">'+esc(b.author)+" 著 · "+esc(b.narrator)+" 演播 · "+esc(b.category)+" · "+esc(b.totalDuration)+" · 评分 "+b.rating.toFixed(1)+"</p>"
+    + '<div class="section synopsis"><h3>剧情速览</h3><p>'+esc(b.synopsis)+"</p></div>"
+    + '<div class="section"><h3>作品亮点</h3><p>'+esc(b.highlights)+"</p></div>"
+    + '<div class="section"><h3>演播点评</h3><p>'+esc(b.narrationReview)+"</p></div>"
+    + '<div class="section"><h3>为什么推荐</h3><p>'+esc(b.whyRecommend)+"</p></div>"
+    + '<div class="section"><h3>收听建议</h3><p>'+esc(b.listeningTips)+"</p></div>"
+    + '<div class="actions" style="margin-top:16px"><button class="play-btn" id="dialogPlay">▶ 5 分钟试听</button>'
+    + '<button class="detail-link" id="dialogFav">'+(fav?"★ 已收藏":"☆ 收藏")+"</button></div>";
+  $("dialogMask").classList.add("show");
+  $("closeDialog").addEventListener("click",closeDetail);
+  $("dialogPlay").addEventListener("click",function(){ preview(id); closeDetail(); });
+  $("dialogFav").addEventListener("click",function(){ toggleFavorite(id); openDetail(id); });
+}
+function closeDetail(){ $("dialogMask").classList.remove("show"); }
+$("dialogMask").addEventListener("click",function(e){ if(e.target===this) closeDetail(); });
+
+$("search").addEventListener("input",function(){ state.keyword=this.value; renderList(); });
+$("togglePlay").addEventListener("click",function(){ if(state.currentId) preview(state.currentId); });
+$("back15").addEventListener("click",function(){ audio.currentTime=Math.max(0,audio.currentTime-15); });
+$("fwd15").addEventListener("click",function(){ if(isFinite(audio.duration)) audio.currentTime=Math.min(audio.duration,audio.currentTime+15); });
+$("speedBtn").addEventListener("click",function(){
+  var next = SPEEDS[(SPEEDS.indexOf(state.speed)+1)%SPEEDS.length];
+  state.speed = next;
+  audio.playbackRate = next;
+  this.textContent = next.toFixed(2).replace(/0$/,"")+"×";
+});
+$("sleepBtn").addEventListener("click",function(){
+  var next = SLEEPS[(SLEEPS.indexOf(state.sleepMinutes)+1)%SLEEPS.length];
+  state.sleepMinutes = next;
+  this.textContent = next===0 ? "定时关" : "定时 "+next+"分";
+  this.className = next===0 ? "" : "on";
+  if(sleepTimer){ clearTimeout(sleepTimer); sleepTimer=null; }
+  if(next>0){
+    sleepTimer = setTimeout(function(){ audio.pause(); }, next*60*1000);
+  }
+});
+$("progress").addEventListener("change",function(){
+  if(isFinite(audio.duration)&&audio.duration>0){
+    audio.currentTime = this.value/100*audio.duration;
+  }
+});
+audio.addEventListener("timeupdate",function(){
+  $("playerTime").textContent = fmt(audio.currentTime)+" / "+fmt(audio.duration);
+  if(isFinite(audio.duration)&&audio.duration>0){
+    $("progress").value = audio.currentTime/audio.duration*100;
+  }
+});
+audio.addEventListener("play",function(){ $("togglePlay").textContent="⏸ 暂停"; renderList(); });
+audio.addEventListener("pause",function(){ $("togglePlay").textContent="▶ 播放"; renderList(); });
+audio.addEventListener("ended",function(){ $("togglePlay").textContent="▶ 播放"; renderList(); });
+audio.addEventListener("error",function(){
+  if(state.currentId) $("playerTime").textContent="播放失败，检查网络后重试";
+});
+
+renderCats();
+renderList();
+</script>
+</body>
+</html>
